@@ -1,17 +1,13 @@
-"""Seed initial data for development and testing."""
 from sqlalchemy.orm import Session
 from app.core.security import get_password_hash
 from app.models.models import User, Client, Order, FAQ, UserRole, OrderStatus
 
 
 def seed_database(db: Session) -> None:
-    """Populate the database with initial sample data."""
 
-    # Skip if already seeded
     if db.query(User).filter(User.email == "admin@chatbot.com").first():
         return
 
-    # ── Admin user ──
     admin = User(
         name="Administrador",
         email="admin@chatbot.com",
@@ -29,24 +25,23 @@ def seed_database(db: Session) -> None:
     db.add_all([admin, support])
     db.flush()
 
-    # ── Clients ──
     client1 = Client(
         name="João da Silva",
-        cpf="123.456.789-00",
+        cpf="529.982.247-25",
         email="joao@email.com",
         phone="(61) 99999-0000",
         has_financial_pending=False,
     )
     client2 = Client(
         name="Maria Oliveira",
-        cpf="987.654.321-00",
+        cpf="871.119.040-54",
         email="maria@email.com",
         phone="(61) 88888-0000",
-        has_financial_pending=True,  # Client with financial pending (RN01)
+        has_financial_pending=True,  
     )
     client3 = Client(
         name="Carlos Mendes",
-        cpf="111.222.333-44",
+        cpf="153.509.460-56",
         email="carlos@email.com",
         phone="(61) 77777-0000",
         has_financial_pending=False,
@@ -54,7 +49,6 @@ def seed_database(db: Session) -> None:
     db.add_all([client1, client2, client3])
     db.flush()
 
-    # ── Orders ──
     orders = [
         Order(order_number="ORD-000001", client_id=client1.id, status=OrderStatus.SHIPPED,
               description="Notebook Dell Inspiron 15", total_value=3500.00),
@@ -67,7 +61,6 @@ def seed_database(db: Session) -> None:
     ]
     db.add_all(orders)
 
-    # ── FAQs ──
     faqs = [
         FAQ(question="Qual o prazo de entrega?",
             answer="O prazo de entrega é de 5 a 10 dias úteis após a confirmação do pagamento.",

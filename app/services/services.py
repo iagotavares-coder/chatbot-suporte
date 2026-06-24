@@ -1,7 +1,3 @@
-"""
-Service Layer — all business logic and rules (RN01 to RN06).
-Services depend on Repositories (never on DB directly).
-"""
 from datetime import datetime, timezone, timedelta
 from typing import Optional, Tuple
 
@@ -24,7 +20,6 @@ def _utcnow():
     return datetime.now(timezone.utc)
 
 
-# ─────────────────────────── Auth Service ───────────────────────────
 
 class AuthService:
     def __init__(self, db: Session):
@@ -45,7 +40,6 @@ class AuthService:
         }
 
 
-# ─────────────────────────── User Service ───────────────────────────
 
 class UserService:
     def __init__(self, db: Session):
@@ -78,7 +72,6 @@ class UserService:
         self.repo.delete(user)
 
 
-# ─────────────────────────── Client Service ───────────────────────────
 
 class ClientService:
     def __init__(self, db: Session):
@@ -107,7 +100,6 @@ class ClientService:
         self.repo.delete(client)
 
 
-# ─────────────────────────── Order Service ───────────────────────────
 
 class OrderService:
     def __init__(self, db: Session):
@@ -118,8 +110,6 @@ class OrderService:
         client = self.client_repo.get_by_id(client_id)
         if not client:
             raise NotFoundException("Cliente", str(client_id))
-
-        # RN01 — cliente inadimplente não pode ter mais de um pedido ativo
         if client.has_financial_pending:
             active_orders = self.order_repo.list_by_client(client_id)
             pending = [o for o in active_orders if o.status not in ("DELIVERED", "CANCELLED")]
@@ -159,7 +149,6 @@ class OrderService:
         self.order_repo.delete(order)
 
 
-# ─────────────────────────── Chat Service ───────────────────────────
 
 class ChatService:
     def __init__(self, db: Session):
@@ -169,7 +158,6 @@ class ChatService:
         self.ticket_repo = TicketRepository(db)
 
     def start_session(self) -> Tuple[object, str]:
-        """RF01 — Inicia sessão e solicita identificação."""
         session = self.chat_repo.create_session()
         welcome = (
             "👋 Olá! Bem-vindo(a) ao ChatBot de Suporte.\n"
@@ -180,20 +168,17 @@ class ChatService:
         return session, welcome
 
     def identify_client(self, session_id: int, identifier: str) -> Tuple[object, str]:
-        """RF01 + RN02 — Valida identificador; encerra sessão após 3 falhas."""
         session = self._get_active_session(session_id)
         self._check_timeout(session)
 
         import re
         client = None
 
-        # Try CPF first
         cpf_clean = re.sub(r"\D", "", identifier)
         if len(cpf_clean) == 11:
             formatted_cpf = f"{cpf_clean[:3]}.{cpf_clean[3:6]}.{cpf_clean[6:9]}-{cpf_clean[9:]}"
             client = self.client_repo.get_by_cpf(formatted_cpf)
 
-        # Try order number
         if not client and identifier.upper().startswith("ORD-"):
             order = self.order_repo.get_by_order_number(identifier.upper())
             if order:
@@ -203,7 +188,6 @@ class ChatService:
             attempts = session.identification_attempts + 1
             self.chat_repo.update_session(session, identification_attempts=attempts)
 
-            # RN02 — max 3 attempts
             if attempts >= settings.MAX_IDENTIFICATION_ATTEMPTS:
                 self.chat_repo.update_session(
                     session, status=SessionStatus.CLOSED, ended_at=_utcnow()
@@ -223,7 +207,6 @@ class ChatService:
             self.chat_repo.add_message(session_id, "bot", msg)
             return session, msg
 
-        # Success
         masked = mask_cpf(client.cpf)  # RNF02
         self.chat_repo.update_session(session, client_id=client.id, identification_attempts=0)
         menu = (
@@ -310,7 +293,6 @@ class ChatService:
                     "Tempo médio de espera: 5 minutos. Aguarde!"
                 )
             else:
-                # RN04 — fora do horário: gerar ticket
                 self.ticket_repo.create(
                     session_id=session.id,
                     client_id=session.client_id,
@@ -354,9 +336,13 @@ class ChatService:
         return session
 
     def _check_timeout(self, session):
-        """RN05 — Encerra sessão após 5 minutos de inatividade."""
         if session.last_interaction_at:
-            elapsed = _utcnow() - session.last_interaction_at.replace(tzinfo=timezone.utc)
+            last = session.last_interaction_at
+            if last.tzinfo is None:
+                last = last.replace(tzinfo=timezone.utc)
+            else:
+                last = last.astimezone(timezone.utc)
+            elapsed = _utcnow() - last
             if elapsed > timedelta(minutes=settings.SESSION_TIMEOUT_MINUTES):
                 self.chat_repo.update_session(
                     session, status=SessionStatus.TIMEOUT, ended_at=_utcnow()
@@ -364,7 +350,6 @@ class ChatService:
                 raise SessionExpiredException()
 
 
-# ─────────────────────────── Ticket Service ───────────────────────────
 
 class TicketService:
     def __init__(self, db: Session):
@@ -393,7 +378,6 @@ class TicketService:
         self.repo.delete(ticket)
 
 
-# ─────────────────────────── FAQ Service ───────────────────────────
 
 class FAQService:
     def __init__(self, db: Session):

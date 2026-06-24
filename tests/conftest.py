@@ -10,6 +10,7 @@ from app.db.session import Base, get_db
 from app.core.security import get_password_hash
 from app.models.models import User, Client, Order, FAQ, UserRole, OrderStatus
 
+
 SQLALCHEMY_TEST_URL = "sqlite:///:memory:"
 
 engine = create_engine(
@@ -20,11 +21,8 @@ engine = create_engine(
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
-def safe_hash(password: str) -> str:
-    return get_password_hash(password.encode("utf-8")[:72].decode("utf-8", errors="ignore"))
-
-
 def build_test_app(test_db_session):
+
     from app.api.v1.router import api_router
     from app.core.exceptions import AppException
     from fastapi.middleware.cors import CORSMiddleware
@@ -33,7 +31,7 @@ def build_test_app(test_db_session):
 
     @asynccontextmanager
     async def test_lifespan(application: FastAPI):
-        yield
+        yield  
 
     test_app = FastAPI(lifespan=test_lifespan)
     test_app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -80,7 +78,7 @@ def admin_user(db):
     user = User(
         name="Admin Teste",
         email="admin@test.com",
-        hashed_password=safe_hash("admin123"),
+        hashed_password=get_password_hash("admin123"),
         role=UserRole.ADMIN,
         is_active=True,
     )
@@ -95,7 +93,7 @@ def support_user(db):
     user = User(
         name="Suporte Teste",
         email="suporte@test.com",
-        hashed_password=safe_hash("suporte123"),
+        hashed_password=get_password_hash("suporte123"),
         role=UserRole.SUPPORT,
         is_active=True,
     )
@@ -121,7 +119,7 @@ def support_token(client, support_user):
 def sample_client(db):
     c = Client(
         name="João Teste",
-        cpf="123.456.789-00",
+        cpf="529.982.247-25",
         email="joao@test.com",
         has_financial_pending=False,
     )
@@ -135,7 +133,7 @@ def sample_client(db):
 def client_with_debt(db):
     c = Client(
         name="Maria Devedora",
-        cpf="999.888.777-66",
+        cpf="871.119.040-54",
         email="maria@test.com",
         has_financial_pending=True,
     )
